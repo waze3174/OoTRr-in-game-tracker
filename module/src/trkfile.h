@@ -1,6 +1,6 @@
 /* The seed file the tool writes (RandoTracker/seed.trk): which save flags to observe, grouped
  * by region, the items' flags, the seed's markers, (version 4) each check's id and its places in the game's
- * maps and (version 5) the randomizer's own names for the checks the community renamed. The layout is in
+ * maps and (version 5, which the tool no longer writes) a second name for some checks. The layout is in
  * docs/seed-file-format.md at the root of the repository. Parsing checks every
  * offset and count, so a damaged file is refused, never read past its end. Reading is zero-copy: the
  * accessors decode a record out of the file's bytes, which must stay in place while the trk_t is used. */
@@ -11,7 +11,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define TRK_VERSION 5        /* 4: without the randomizer's names; 3: nor the checks' ids and places; 2: nor the header's flags;
+#define TRK_VERSION 5        /* 4: without the second names; 3: nor the checks' ids and places; 2: nor the header's flags;
                               * 1: nor the checks' names */
 #define TRK_OLDEST_VERSION 1
 #define TRK_MAX_REGIONS 64  /* the module keeps a fixed-size state per region */
@@ -25,8 +25,8 @@ typedef struct { uint32_t name, first_check, check_count; } trk_region_t;
 /* A check's place (version 4): the map it is in, as the save's "map" string names it, that map's name to show and
  * the check's actor's position there (metres). The places are in check order. */
 typedef struct { uint32_t check, map, label; float x, y, z; } trk_place_t;
-typedef struct { uint64_t key; uint32_t kind, name; } trk_check_t; /* name: a string offset (0, "", in version 1): the community's name */
-/* A check's own name in the randomizer (version 5), kept only for the checks whose name the community changed; in check order. */
+typedef struct { uint64_t key; uint32_t kind, name; } trk_check_t; /* name: a string offset (0, "", in version 1) */
+/* A check's second name (version 5), kept only for some checks; in check order. */
 typedef struct { uint32_t check, name; } trk_alt_name_t;
 typedef struct { uint32_t name, first_rule, rule_count; } trk_item_t;
 typedef struct { uint32_t hash, level; } trk_rule_t;
@@ -50,7 +50,7 @@ typedef struct {
   uint32_t keys_at, key_count;
   uint32_t idents_at, ident_count; /* version 4: one per check (0 in older files) */
   uint32_t places_at, place_count; /* version 4 */
-  uint32_t alts_at, alt_count;     /* version 5: the randomizer's names, in check order (0 in older files) */
+  uint32_t alts_at, alt_count;     /* version 5: the second names, in check order (0 in older files) */
 } trk_t;
 
 /* Validates `data` and fills `trk`. False with *why set if the file isn't a seed file of a version this module
@@ -68,11 +68,9 @@ trk_rule_t trk_rule(const trk_t *trk, uint32_t index);
 trk_keys_t trk_keys(const trk_t *trk, uint32_t index);
 trk_place_t trk_place(const trk_t *trk, uint32_t index);
 trk_alt_name_t trk_alt_name(const trk_t *trk, uint32_t index);
-/* Whether the file holds a second set of names: the randomizer's, for the checks the community renamed. */
-bool trk_has_alt_names(const trk_t *trk);
-/* Check `check`'s name to show: the community's (the check's own name), or with `randomizer` the randomizer's where
- * the file has it, else the same name. "" past the checks. */
-const char *trk_check_name(const trk_t *trk, uint32_t check, bool randomizer);
+/* Check `check`'s name to show: its second name where a version 5 file has one, else its own name (the randomizer's
+ * own, in the files the tool writes now). "" past the checks. */
+const char *trk_check_name(const trk_t *trk, uint32_t check);
 /* Check `check`'s id (its internal key: a string offset, 0 when the file has none). */
 uint32_t trk_check_ident(const trk_t *trk, uint32_t check);
 /* How many places check `check` has, the first at *first. */

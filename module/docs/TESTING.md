@@ -244,14 +244,12 @@ appends about 300 records after the sorted ones, and the panel's `unreadable` fi
 On 1.0.0 the Bool64bitKey entry is unverified: an `unreadable` count equal to the Bool64bitKey checks (289 in the test seed) means it wasn't
 found. On any other build the panel must say "Game version not supported", and the log `this game build is not known`.
 
-## Names (Settings page, seed file version 5)
+## Names (seed file version 4)
 
-Needs a tracker folder made by the tool (a seed file of version 5) of a seed that has community names.
+Needs a tracker folder made by the tool of a seed of Moz's 0.8.5 or later.
 
-1. Open the panel, a region whose checks have community names (Kokiri Forest, say): the list shows the community's names.
-2. B back to the regions, A on **Settings**, down to **Names**: it reads "Community" with arrows. Press right (or A): it reads
-   "Randomizer". B, A on the region again: the same checks now carry the randomizer's own names (`KF_...`, `Deku Tree ...`).
-3. With a check shown in the world (Y), switch Names on the Settings page: the band's name over the marker changes without closing the
-   panel.
-4. Leave the Settings page, close the game, start it again: the choice is still there (`ootrTracker/tracker.cfg` has `names=1`).
-5. With an older tracker folder (seed file version 4) the Names row is faint and left and right do nothing.
+1. Open the panel, a region (Kokiri Forest, say): the list shows Moz's readable names.
+2. A on **Settings**: the page has two entries, **Postcard** and **Console**, and no names row.
+3. With a check shown in the world (Y), the band's name over the marker is the same name as in the list.
+4. With a tracker folder made by 0.1.0 (a seed file of version 5) and a `tracker.cfg` on the SD card: the tracker loads as before and
+   shows the seed's own names.

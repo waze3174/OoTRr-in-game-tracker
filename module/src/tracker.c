@@ -129,7 +129,7 @@ static void compute_keys(const trk_t *seed, const flag_source_t *flags, tracker_
 }
 
 uint32_t tracker_check_rows(const trk_t *seed, const flag_source_t *flags, uint32_t region, uint32_t first,
-                            check_row_t *rows, uint32_t room, bool randomizer_names)
+                            check_row_t *rows, uint32_t room)
 {
   if (region >= seed->region_count)
     return 0;
@@ -138,7 +138,7 @@ uint32_t tracker_check_rows(const trk_t *seed, const flag_source_t *flags, uint3
   for (uint32_t i = first; i < checks.check_count && filled < room; i++, filled++) {
     uint32_t at = checks.first_check + i;
     trk_check_t check = trk_check(seed, at);
-    rows[filled] = (check_row_t){ trk_check_name(seed, at, randomizer_names), i + 1, (uint8_t)check_flag(&check, flags),
+    rows[filled] = (check_row_t){ trk_check_name(seed, at), i + 1, (uint8_t)check_flag(&check, flags),
                                   false };
   }
   return filled;

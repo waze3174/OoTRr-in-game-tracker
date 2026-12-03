@@ -1,7 +1,7 @@
 """Writes ``module/tests/fixtures/synthetic-seed.trk``: a seed file made by the tool's exporter from a made-up seed.
 
-The module's host tests read it as a large file (35 regions, 840 checks, both kinds of save flag, two names for half
-of the checks, places, keys, the songs and the bottles). Nothing in it comes from a real seed or from the game.
+The module's host tests read it as a large file (35 regions, 840 checks, both kinds of save flag, places, keys, the
+songs and the bottles). Nothing in it comes from a real seed or from the game.
 
     python tools/make_test_fixture.py            # write the fixture
     python tools/make_test_fixture.py --check    # fail if the file in the repository differs (the tests do this)
@@ -13,7 +13,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from ootr_tracker import bundle  # noqa: E402
-from ootr_tracker import trkformat as fmt  # noqa: E402
 from ootr_tracker.seedfolder import Seed  # noqa: E402
 
 FIXTURE = ROOT / 'module' / 'tests' / 'fixtures' / 'synthetic-seed.trk'
@@ -21,7 +20,6 @@ SEED_ID = 'a1b2c3d4e5f60718' + '0' * 48
 REGIONS, CHECKS_PER_REGION = 35, 24
 SEED_MARKER, GOAL_MARKER = 3000000001, 3000000002
 PLACE_EVERY = 7        # every seventh check has a place in the made-up maps
-SECOND_NAME_EVERY = 2  # every second check has a name of its own in the randomizer
 BOOL64_EVERY = 3       # every third check watches a Bool64bitKey flag
 
 
@@ -65,23 +63,7 @@ def build():
                 seed_marker=SEED_MARKER, goal_marker=GOAL_MARKER, key_actors=frozenset())
     places = {check['id']: [('MadeUpMap_Child', 'Made-up map (child)', float(i), 1.5, -float(i))]
               for i, check in enumerate(checks) if i % PLACE_EVERY == 0}
-    return with_second_names(bundle.seed_file(seed, places))
-
-
-def with_second_names(data):
-    """The exporter gives a second name only where the community names differ from the randomizer's, and no made-up
-    check is renamed by the community's list: write the file again with names of its own for every second check."""
-    parsed = fmt.parse(data)
-    index = 0
-    regions = []
-    for name, checks in parsed['regions']:
-        renamed = []
-        for kind, key, check_name, ident, located, _ in checks:
-            second = f'Randomizer name {index}' if index % SECOND_NAME_EVERY == 0 else ''
-            renamed.append((kind, key, check_name, ident, located, second))
-            index += 1
-        regions.append((name, renamed))
-    return fmt.build(**{**parsed, 'regions': regions})
+    return bundle.seed_file(seed, places)
 
 
 def main(argv):

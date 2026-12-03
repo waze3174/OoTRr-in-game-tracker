@@ -61,10 +61,9 @@ typedef struct {
 void tracker_compute(const trk_t *seed, const flag_source_t *flags, tracker_state_t *state);
 /* Only what the postcard shows: the items, the dungeons' keys and the Skulltula count (not the regions' checks, the largest part). */
 void tracker_compute_icons(const trk_t *seed, const flag_source_t *flags, tracker_state_t *state);
-/* Up to `room` of region `region`'s checks from its `first`, named as the community names them or, with
- * `randomizer_names`, as the randomizer does where the file has those; how many were filled. */
+/* Up to `room` of region `region`'s checks from its `first`, named as trk_check_name gives them; how many were filled. */
 uint32_t tracker_check_rows(const trk_t *seed, const flag_source_t *flags, uint32_t region, uint32_t first,
-                            check_row_t *rows, uint32_t room, bool randomizer_names);
+                            check_row_t *rows, uint32_t room);
 /* Check `check`'s save flag (GD_UNKNOWN past the checks). */
 gd_flag_t tracker_check_flag(const trk_t *seed, const flag_source_t *flags, uint32_t check);
 /* The checks ticked by hand counted as found in a state tracker_compute filled, as the desktop tracker counts its

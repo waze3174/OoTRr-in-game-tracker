@@ -1,9 +1,8 @@
 """The files of a seed's tracker: the data file the module reads (``romfs/RandoTracker/seed.trk``), the items'
 icons, and the module itself (``exefs/subsdk7``).
 
-``seed.trk`` is spoiler-free: seed and goal markers, region and check names and ids (the community's names and,
-where they differ, the randomizer's own: the player chooses in the game), the save flags to watch, where each
-check is in the game's maps. It holds no item or reward of any check (see ``seedfolder``: only the
+``seed.trk`` is spoiler-free: seed and goal markers, region and check names (the randomizer's own) and ids, the save
+flags to watch, where each check is in the game's maps. It holds no item or reward of any check (see ``seedfolder``: only the
 fields the tracker needs ever leave the seed's files).
 """
 from ootr_tracker import trkformat as fmt
@@ -19,15 +18,15 @@ COLLECTION_KINDS = {'bool': fmt.KIND_BOOL, 'bool64': fmt.KIND_BOOL64}
 
 def _regions(seed, places):
     """Observable checks grouped by region, in catalogue order, with their ids, their places in the game's maps
-    (places.py; ``places``: by id) and their two names: the community's, and the randomizer's where it differs."""
-    community, randomizer = check_labels(seed.checks), check_labels(seed.checks, community_names=False)
+    (places.py; ``places``: by id)."""
+    labels = check_labels(seed.checks)
     regions = {}
     for check in seed.checks:
         reference = seed.collections.get(check['id'])
         if reference:
             regions.setdefault(check['region'], []).append(
-                (COLLECTION_KINDS[reference['type']], int(reference['hash']), community[check['id']], check['id'],
-                 places.get(check['id'], ()), randomizer[check['id']]))
+                (COLLECTION_KINDS[reference['type']], int(reference['hash']), labels[check['id']], check['id'],
+                 places.get(check['id'], ())))
     return list(regions.items())
 
 

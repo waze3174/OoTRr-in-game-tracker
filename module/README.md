@@ -91,12 +91,9 @@ sends the desktop tracker's manual ticks, not these.
 
 ## Settings
 
-The last entry of the regions is **Settings**. A on it opens a page with three entries, **Postcard**, **Console** and **Names**.
-The first two show their On or Off, and A on one opens its settings. **Names** chooses the names the checks are shown by:
-**Community** (the default: the community's naming spreadsheet) or **Randomizer** (the randomizer's own). Left and right, or A, change
-it; the region lists and the check shown in the world follow at once. Where the seed file has no second set of names (a
-file of version 4 or older, or a seed none of whose checks were renamed) the row is drawn faint and does nothing. The choice is saved
-in `ootrTracker/tracker.cfg` (`names=0` or `names=1`) when the Settings page is left.
+The last entry of the regions is **Settings**. A on it opens a page with two entries, **Postcard** and **Console**.
+They show their On or Off, and A on one opens its settings. The checks are shown under the names the seed file gives them (the
+randomizer's own); there is no choice of names. A `tracker.cfg` that an earlier version left in `ootrTracker/` on the SD card is not read.
 
 ## The postcard
 

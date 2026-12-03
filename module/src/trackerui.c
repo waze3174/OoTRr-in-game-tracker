@@ -543,20 +543,15 @@ typedef struct {
   const char *value; /* NULL: a check box before the name instead */
   bool ticked;       /* ... ticked */
   bool arrows;       /* `< value >`: left and right change it */
-  bool dim;          /* nothing to choose: drawn faint */
 } setting_row_t;
 
 static setting_row_t settings_entry(const panel_t *panel, settings_entry_t entry)
 {
-  if (entry == SETTINGS_NAMES) /* the seed file's second set of names is what makes it a choice */
-    return (setting_row_t){ trackercfg_names_label(), trackercfg_names_text(&panel->cfg), false, panel->alt_names,
-                            !panel->alt_names };
   if (entry == SETTINGS_POSTCARD)
     return (setting_row_t){ postcard_setting_name(POSTCARD_SETTING_SHOWN),
-                            postcard_value_text(&panel->postcard, POSTCARD_SETTING_SHOWN), false, false, false };
+                            postcard_value_text(&panel->postcard, POSTCARD_SETTING_SHOWN), false, false };
   return (setting_row_t){ console_setting_name(CONSOLE_SETTING_SHOWN),
-                          console_value_text(&panel->console, CONSOLE_SETTING_SHOWN, panel->archipelago), false, false,
-                          false };
+                          console_value_text(&panel->console, CONSOLE_SETTING_SHOWN, panel->archipelago), false, false };
 }
 
 #define PAGE_ROWS CONSOLE_SETTING_COUNT /* the longest settings page */
@@ -577,13 +572,13 @@ static uint32_t page_rows(const panel_t *panel, setting_row_t rows[PAGE_ROWS], c
       rows[i] = settings_entry(panel, (settings_entry_t)i);
     else if (view == BROWSE_POSTCARD)
       rows[i] = (setting_row_t){ postcard_setting_name((postcard_setting_t)i),
-                                 postcard_value_text(&panel->postcard, (postcard_setting_t)i), false, true, false };
+                                 postcard_value_text(&panel->postcard, (postcard_setting_t)i), false, true };
     else if (console_setting_is_kind((console_setting_t)i))
       rows[i] = (setting_row_t){ console_setting_name((console_setting_t)i), 0,
-                                 console_kind_shown(console, console_setting_kind((console_setting_t)i)), false, false };
+                                 console_kind_shown(console, console_setting_kind((console_setting_t)i)), false };
     else
       rows[i] = (setting_row_t){ console_setting_name((console_setting_t)i),
-                                 console_value_text(console, (console_setting_t)i, panel->archipelago), false, true, false };
+                                 console_value_text(console, (console_setting_t)i, panel->archipelago), false, true };
   }
   return count;
 }
@@ -608,12 +603,11 @@ static float draw_settings_page(const layout_t *l, const panel_t *panel, float y
       draw_tick_box(l, &setting, x, top, row);
       x += (TICK_BOX_FP + TICK_GAP_FP) * l->fp;
     }
-    draw_text(&l->body, rows[i].name, x, baseline_in(&l->body, top, row), rows[i].dim ? dim_colour : text_colour);
+    draw_text(&l->body, rows[i].name, x, baseline_in(&l->body, top, row), text_colour);
     if (!rows[i].value)
       continue;
     snprintf(value, sizeof(value), rows[i].arrows ? "< %s >" : "%s", rows[i].value);
-    draw_text(&l->bold, value, l->inner_x + SETTING_VALUE_AT_FP * l->fp, baseline_in(&l->bold, top, row),
-              rows[i].dim ? dim_colour : white);
+    draw_text(&l->bold, value, l->inner_x + SETTING_VALUE_AT_FP * l->fp, baseline_in(&l->bold, top, row), white);
   }
   return y + count * row + SECTION_GAP_FP * l->fp;
 }

@@ -16,21 +16,21 @@ the one block it shares is its own console's mailbox ([below](#the-consoles-mail
 `seed.trk` holds no placement: no item or reward of any check. It lists which flags to observe, grouped by region,
 with each check's name, its id and where its actor is in the game's maps (from the game's own, unrandomized layouts: the
 same in every seed). The writer is `ootr_tracker/trkformat.py` (`build`); `parse` there is the reference reader the tests
-use. The module validates the same bounds and ignores a file that fails. The tool writes version 5 (the module it ships,
-0.8.0 and later, reads it).
+use. The module validates the same bounds and ignores a file that fails. The tool writes version 4 (the module it ships,
+0.9.0 and later, reads it).
 
 ## Layout
 
 Everything is little-endian. Offsets are from the start of the file. Tables follow the header in this order:
-string table, regions, checks, items, rules, keys, ids, places, second names; each table starts 4-byte aligned.
+string table, regions, checks, items, rules, keys, ids, places (and, in version 5, second names); each table starts 4-byte aligned.
 
-### Header (100 bytes; 92 in version 4, 76 in version 3, 72 in versions 1 and 2)
+### Header (92 bytes; 100 in version 5, 76 in version 3, 72 in versions 1 and 2)
 
 | Offset | Type | Field |
 |---|---|---|
 | 0 | char[4] | magic `RTRK` |
-| 4 | u16 | version (5; 4 before the randomizer's names, 3 before the checks' ids and places, 2 before the flags, 1 before the checks had names) |
-| 6 | u16 | header size (100; 92 in version 4, 76 in version 3, 72 in versions 1 and 2) |
+| 4 | u16 | version (4; 5 adds the second names the tool no longer writes, 3 has no checks' ids and places, 2 no flags, 1 no checks' names) |
+| 6 | u16 | header size (92; 100 in version 5, 76 in version 3, 72 in versions 1 and 2) |
 | 8 | u32 | file size |
 | 12 | u32 | seed marker: Bool hash, true in a save started with this seed |
 | 16 | u32 | goal marker: Bool hash set when the goal is reached, 0 if the seed has none |
@@ -51,9 +51,9 @@ A reader rejects the file unless the magic, the version, the header size (the on
 match, and every table lies inside the file, after the header. Newer versions may add tables or fields; a reader
 refuses versions it doesn't know. Version 2 only gives the checks' reserved field a meaning (their name); version 3
 only adds the flags word; version 4 only adds the ids' and places' tables; version 5 only adds the second names' table. A reader of
-version 5 reads version 4 files (one set of names: the in-game Names choice does nothing), version 3 files
+version 5 reads version 4 files, version 3 files
 (no ids or places: show in the world says so), version 2 files (no flags: a local seed) and version 1 files, whose
-checks are then unnamed. The tool writes version 5, which the module it ships reads (0.8.0 and later). A file holds at most 64 regions and 16 key rows (the module keeps a fixed-size state for
+checks are then unnamed. The tool writes version 4, which the module it ships reads (0.9.0 and later); the module still reads version 5, which tools before 0.2.0 wrote. A file holds at most 64 regions and 16 key rows (the module keeps a fixed-size state for
 each); the writer refuses more.
 
 ### String table
@@ -145,18 +145,16 @@ tool names the get flags (`ootr_tracker/keyrows.py`), whichever the seed's own t
 
 ### Second names (8 bytes each, version 5)
 
-A check's name in the checks table is the **community's** name (from the community's naming spreadsheet). The randomizer's
-own name for the same check is kept here, only for the checks whose two names differ (to keep the file small):
+Written by tools before 0.2.0, which kept a community name in the checks table and the randomizer's own name for the same
+check here. The tool no longer writes this table: a check's name in the checks table is the name its seed gives it.
 
 | Offset | Type | Field |
 |---|---|---|
 | 0 | u32 | check: index into the checks table |
-| 4 | u32 | name: string offset, the randomizer's own name of that check |
+| 4 | u32 | name: string offset, the second name of that check |
 
-Rows are in strictly rising check order (a check at most once); a check with no row has the same name in both sets. The
-module shows the community's names or the randomizer's, as the player chose on its Settings page ("Names", see
-[the module's settings](#the-modules-settings-on-the-sd-card)): the randomizer's name where the file has one, else the
-check's own. A file of version 4 or older has one set of names, and the choice does nothing.
+Rows are in strictly rising check order (a check at most once). The module shows the second name where the file has one, else
+the check's own. `ootr_tracker/trkformat.py` reads the table's bounds and ignores its rows.
 
 ### Ids (4 bytes each, version 4)
 
@@ -164,7 +162,7 @@ One per check, in the checks' order: a string offset, the check's id in the rand
 internal key the panel shows next to its name: `KokiriForest#<hash>` for a chest, `<area>#<hash>#<field>` for a world
 map's field, `<area>#gs#<hash>` (and `heart`, `pots`, ...) for the other sources, `<area>#shop#<shop>#<slot>` for a shop
 item, a bare number for the first chests, `npc#...` or `ap#...` for an NPC's gift or an Archipelago location. The id
-names the check whatever name it is shown with, so a list of new names can be keyed on it. 0 (the empty string) for a
+names the check whatever name it is shown with. 0 (the empty string) for a
 check without one; the table's count is the check count, or 0 when the file has no ids.
 
 ### Places (24 bytes each, version 4)
@@ -297,7 +295,5 @@ whose characters are ASCII and Latin-1: others are shown as `?`.
 ## The module's settings on the SD card
 
 The module keeps its settings in `ootrTracker/` on the SD card, as text files of `name=number` lines: `postcard.cfg` (the postcard),
-`console.cfg` (the console), `marks-<seed>.cfg` (the checks ticked by hand) and `tracker.cfg`: the key `names`, **0** for the
-community's names (the default) or **1** for the randomizer's own. It is set on the Settings page (Names, left and right
-or A) and applies at once to the region lists and the check shown in the world; it is written when the Settings page is left. A missing
-or damaged file leaves the default.
+`console.cfg` (the console) and `marks-<seed>.cfg` (the checks ticked by hand). A `tracker.cfg` that an earlier module
+wrote (the key `names`) is no longer read.

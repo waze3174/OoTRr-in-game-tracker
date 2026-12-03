@@ -5,7 +5,7 @@ import unittest
 
 from ootr_tracker import bundle
 from ootr_tracker import trkformat as fmt
-from ootr_tracker.resources import FIRST_MODULE_READING_VERSION_5, module_binary, module_version, resource
+from ootr_tracker.resources import FIRST_MODULE_READING_VERSION, module_binary, module_version, resource
 from ootr_tracker.seedfolder import read_seed
 from tests import support
 from tests.test_format import MIDO_PLACES
@@ -13,7 +13,7 @@ from tests.test_format import MIDO_PLACES
 
 class ShippedModuleTests(unittest.TestCase):
     def test_the_seed_file_is_a_version_the_shipped_module_reads(self):
-        self.assertGreaterEqual(module_version(), FIRST_MODULE_READING_VERSION_5)
+        self.assertGreaterEqual(module_version(), FIRST_MODULE_READING_VERSION)
         with tempfile.TemporaryDirectory() as mods:
             data = bundle.seed_file(read_seed(support.write_seed(mods)), places={'a': MIDO_PLACES})
         self.assertEqual(fmt.version_of(data), fmt.VERSION)

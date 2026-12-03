@@ -10,7 +10,7 @@ ROOT = Path(SPECPATH).resolve().parent
 PACKAGE = ROOT / 'ootr_tracker'
 
 datas = [
-    # The prebuilt module (GPL-3, with its licence and source note) and the community check names.
+    # The prebuilt module (GPL-3, with its licence and source note).
     (str(PACKAGE / 'resources'), 'ootr_tracker/resources'),
 ]
 hiddenimports = collect_submodules('ootr_tracker') + collect_submodules('websockets') + ['tkinter']

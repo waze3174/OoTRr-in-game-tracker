@@ -12,7 +12,7 @@ from ootr_tracker.icons import ICON_FILE
 from ootr_tracker.resources import module_binary
 from ootr_tracker.seedfolder import read_seed
 from tests import support
-from tests.test_format import MIDO_PLACES
+from tests.test_format import MIDO_PLACES, with_second_names
 
 COMPANION = 'OoT_Tracker_' + support.SHORT_ID
 FAKE_ICONS = b'RTIC fake icons'
@@ -124,8 +124,6 @@ class QuickCheckTests(CompanionCase):
         install(self.root, self.seed)
         self.assertIsNotNone(companion.up_to_date(self.root, self.seed_folder))
         self.assertIsNone(companion.up_to_date(self.root, self.seed_folder, Options(module=False)))
-        with mock.patch.object(companion, 'OVERRIDES_RESOURCE', 'SOURCE.md'):   # other community names
-            self.assertIsNone(companion.up_to_date(self.root, self.seed_folder))
         game = self.root / 'game.nup'
         game.write_bytes(b'x')
         self.assertIsNone(companion.up_to_date(self.root, self.seed_folder, Options(game_file=game)))
@@ -172,6 +170,20 @@ class GameFileTests(CompanionCase):
         result = install(self.root, self.seed, Options(module=False))
         self.assertTrue(result.locate)
         self.assertIn('No game file given: kept the icons and places of the earlier run.', result.notes)
+
+    def test_a_companion_made_by_0_1_0_is_remade_in_version_4_and_keeps_its_places(self):
+        with mock.patch.object(companion, 'read_game', return_value=GameData(None, {'a': MIDO_PLACES})):
+            install(self.root, self.seed, Options(game_file=Path('game.nup')))
+        seed_file = self.folder / 'romfs' / 'RandoTracker' / 'seed.trk'
+        seed_file.write_bytes(with_second_names(seed_file.read_bytes(), [(0, 1)]))
+        info_file = self.folder / 'tracker.json'
+        info = json.loads(info_file.read_text(encoding='utf-8'))
+        info_file.write_text(json.dumps({**info, 'tool_version': '0.1.0', 'stamp': 'made by 0.1.0'}), encoding='utf-8')
+        self.assertIsNone(companion.up_to_date(self.root, self.seed_folder))
+        install(self.root, self.seed)
+        data = seed_file.read_bytes()
+        self.assertEqual(trkformat.version_of(data), 4)
+        self.assertEqual(trkformat.places_by_id(data), {'a': MIDO_PLACES})
 
     def test_a_game_file_that_cannot_be_read_stops_that_seed_only(self):
         with mock.patch.object(companion, 'read_game', side_effect=GameFileError('not a NUP')):

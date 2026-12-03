@@ -21,7 +21,6 @@ from ootr_tracker import trkformat
 from ootr_tracker.bundle import SEED_FILE, tracker_files
 from ootr_tracker.gamefile import GameFileError, read_game
 from ootr_tracker.icons import ICON_FILE
-from ootr_tracker.names import OVERRIDES_RESOURCE
 from ootr_tracker.resources import MODULE_NOTE, module_licence, module_version, resource
 from ootr_tracker.seedfolder import SEED_PREFIX, SeedError, read_seed, seed_folders
 
@@ -120,11 +119,9 @@ def _game_identity(options):
 
 def stamp(seed_id, tracking_sha256, options):
     """A digest of everything the companion's contents depend on: the seed (its identity and its tracking data's
-    checksum, both in its manifest), this tool and module, the community names' version, the option and the game file. The
+    checksum, both in its manifest), this tool and module, the option and the game file. The
     same stamp means the same companion, which is known without reading the seed's big files or the game."""
-    names = hashlib.sha256(resource(OVERRIDES_RESOURCE).read_bytes()).hexdigest()
-    document = [seed_id, tracking_sha256, __version__, list(module_version()), names,
-                options.module, _game_identity(options)]
+    document = [seed_id, tracking_sha256, __version__, list(module_version()), options.module, _game_identity(options)]
     return hashlib.sha256(json.dumps(document, sort_keys=True).encode('utf-8')).hexdigest()
 
 

@@ -127,8 +127,6 @@ void browse_open(browse_t *browse, uint32_t region_count)
       open_from_regions(browse, region_count);
       return;
     case BROWSE_SETTINGS:
-      if (browse->entry == SETTINGS_NAMES)
-        return; /* changed on the page itself */
       browse->view = browse->entry == SETTINGS_CONSOLE ? BROWSE_CONSOLE : BROWSE_POSTCARD;
       browse->setting = 0;
       return;

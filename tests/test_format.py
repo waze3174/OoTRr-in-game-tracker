@@ -7,56 +7,56 @@ from ootr_tracker import trkformat as fmt
 MIDO_PLACES = [('KokiriForest_Adult', 'Kokiri Forest (adult)', 10.5, 0.25, -3.0),
                ('KokiriForest_Child', 'Kokiri Forest (child)', 10.5, 0.25, -2.75)]
 BEAN_PLACES = [('KokiriForest_Child', 'Kokiri Forest (child)', -20.0, 1.5, 30.125)]
-OLDER_HEADERS = {4: fmt.HEADER_V4, 3: fmt.HEADER_V3, 2: fmt.HEADER_V2, 1: fmt.HEADER_V2}
+OLDER_HEADERS = {3: fmt.HEADER_V3, 2: fmt.HEADER_V2, 1: fmt.HEADER_V2}
 # header offsets of the string table and of the tables of versions 1 to 3, and of the ids' and places' of version 4
 SHIFTED_V3 = (24, 32, 40, 48, 56, 64)
-ALT_OFFSET_AT, PLACE_OFFSET_AT, ID_OFFSET_AT = 92, 84, 76
+PLACE_OFFSET_AT, ID_OFFSET_AT, ALT_OFFSET_AT = 84, 76, 92
 
 
 def sample_file():
-    """Three checks; the first and the last have a second name (the randomizer's own), the bean patch has one name."""
+    """Three checks: the Mido chest and the bean patch have places, the Deku Tree chest has none."""
     return fmt.build('0123456789abcdef', 1220450581, 3488204275,
                      [('Kokiri Forest', [(fmt.KIND_BOOL, 1740986978, "Mido's House Chest", 'KokiriForest#111',
-                                          MIDO_PLACES, 'KF Mido House Chest'),
+                                          MIDO_PLACES),
                                          (fmt.KIND_BOOL64, 2056926167552020049, 'GS Kokiri Bean Patch',
                                           'KokiriForest#gs#222', BEAN_PLACES)]),
-                      ('Deku Tree', [(fmt.KIND_BOOL, 7, 'Deku Tree Map Chest', 'npc#Deku Tree Map Chest', [],
-                                      'DT Map Chest')])],
+                      ('Deku Tree', [(fmt.KIND_BOOL, 7, 'Deku Tree Map Chest', 'npc#Deku Tree Map Chest', [])])],
                      [('Bomb Bag', [(2525649529, 3), (2999220442, 2)]), ('Ice Arrows', [(1552887961, 1)])],
                      [{'name': 'Forest Temple', 'flags': fmt.KEY_SMALL | fmt.KEY_BOSS, 'total': 5,
                        'found': 11, 'held': 12, 'ring': 13, 'boss': 14}])
 
 
 def older(data, version):
-    """``data`` (version 5) as a file of an older version: without the tables the version lacks at its end (the second
-    names; for versions 3 and older also the ids and places) and without their header fields (and the flags word, before
-    version 3), every offset as much earlier."""
+    """``data`` (version 4) as a file of an older version: without the ids' and places' tables at its end and their
+    header fields (and the flags word, before version 3), every offset as much earlier."""
     header = OLDER_HEADERS[version]
     shift = fmt.HEADER.size - header.size
-    end = struct.unpack_from('<I', data, ALT_OFFSET_AT if version == 4 else ID_OFFSET_AT)[0]
+    end = struct.unpack_from('<I', data, ID_OFFSET_AT)[0]
     head = bytearray(data[:header.size])
     struct.pack_into('<HHI', head, 4, version, header.size, end - shift)
-    moved = SHIFTED_V3 + ((ID_OFFSET_AT, PLACE_OFFSET_AT) if version == 4 else ())
-    for offset in moved:
+    for offset in SHIFTED_V3:
         struct.pack_into('<I', head, offset, struct.unpack_from('<I', head, offset)[0] - shift)
     return bytes(head) + data[fmt.HEADER.size:end]
 
 
-def with_names_only(parsed, keep_ids, keep_second_names):
-    """A parsed file as an older version reads it: its checks without ids and places, or without second names."""
-    regions = [(name, [(kind, key, check_name, ident if keep_ids else '', located if keep_ids else [],
-                        second if keep_second_names else '')
-                       for kind, key, check_name, ident, located, second in checks])
-               for name, checks in parsed['regions']]
-    return {**parsed, 'regions': regions}
+def with_second_names(data, names):
+    """``data`` (version 4) as a version 5 file, as tools before 0.2.0 wrote them: the longer header and a table at the
+    end with a second name, ``names`` being ``[(check index, string offset)]``."""
+    shift = fmt.HEADER_V5.size - fmt.HEADER.size
+    head = bytearray(data[:fmt.HEADER.size]) + bytes(shift)
+    rows = b''.join(fmt.ALT_NAME.pack(*row) for row in names)
+    struct.pack_into('<HHI', head, 4, 5, fmt.HEADER_V5.size, len(data) + shift + len(rows))
+    for offset in SHIFTED_V3 + (ID_OFFSET_AT, PLACE_OFFSET_AT):
+        struct.pack_into('<I', head, offset, struct.unpack_from('<I', head, offset)[0] + shift)
+    struct.pack_into('<II', head, ALT_OFFSET_AT, len(data) + shift, len(names))
+    return bytes(head) + data[fmt.HEADER.size:] + rows
 
 
 def without_ids(parsed):
-    return with_names_only(parsed, False, False)
-
-
-def without_second_names(parsed):
-    return with_names_only(parsed, True, False)
+    """A parsed file as a version without ids and places reads it."""
+    regions = [(name, [(kind, key, check_name, '', []) for kind, key, check_name, _, _ in checks])
+               for name, checks in parsed['regions']]
+    return {**parsed, 'regions': regions}
 
 
 def with_field(data, offset, value):
@@ -71,11 +71,10 @@ class FormatTests(unittest.TestCase):
         self.assertEqual(parsed['seed_id'], '0123456789abcdef')
         self.assertEqual((parsed['seed_marker'], parsed['goal_marker']), (1220450581, 3488204275))
         self.assertEqual(parsed['regions'],
-                         [('Kokiri Forest', [(1, 1740986978, "Mido's House Chest", 'KokiriForest#111', MIDO_PLACES,
-                                              'KF Mido House Chest'),
+                         [('Kokiri Forest', [(1, 1740986978, "Mido's House Chest", 'KokiriForest#111', MIDO_PLACES),
                                              (2, 2056926167552020049, 'GS Kokiri Bean Patch', 'KokiriForest#gs#222',
-                                              BEAN_PLACES, '')]),
-                          ('Deku Tree', [(1, 7, 'Deku Tree Map Chest', 'npc#Deku Tree Map Chest', [], 'DT Map Chest')])])
+                                              BEAN_PLACES)]),
+                          ('Deku Tree', [(1, 7, 'Deku Tree Map Chest', 'npc#Deku Tree Map Chest', [])])])
         self.assertEqual(parsed['items'], [('Bomb Bag', [(2525649529, 3), (2999220442, 2)]),
                                            ('Ice Arrows', [(1552887961, 1)])])
         self.assertEqual(parsed['keys'][0]['name'], 'Forest Temple')
@@ -89,17 +88,16 @@ class FormatTests(unittest.TestCase):
     def test_header_layout_is_the_documented_one(self):
         data = sample_file()
         self.assertEqual(data[:4], b'RTRK')
-        self.assertEqual(struct.unpack_from('<HHIII', data, 4), (5, 100, len(data), 1220450581, 3488204275))
+        self.assertEqual(struct.unpack_from('<HHIII', data, 4), (4, 92, len(data), 1220450581, 3488204275))
         self.assertEqual(struct.unpack_from('<I', data, 72)[0], 0)   # the flags: a local seed
         flagged = fmt.build('x', 0, 0, [], [], [], flags=fmt.FLAG_ARCHIPELAGO)
         self.assertEqual(struct.unpack_from('<I', flagged, 72)[0], fmt.FLAG_ARCHIPELAGO)
         self.assertEqual(fmt.parse(flagged)['flags'], fmt.FLAG_ARCHIPELAGO)
-        ident_offset, ident_count, place_offset, place_count, alt_offset, alt_count = struct.unpack_from('<6I', data, 76)
+        ident_offset, ident_count, place_offset, place_count = struct.unpack_from('<4I', data, 76)
         keys_offset, key_count = struct.unpack_from('<II', data, 64)
         self.assertEqual((ident_offset, ident_count), (keys_offset + key_count * fmt.KEYS.size, 3))
         self.assertEqual((place_offset, place_count), (ident_offset + 3 * fmt.IDENT.size, 3))
-        self.assertEqual((alt_offset, alt_count), (place_offset + 3 * fmt.PLACE.size, 2))
-        self.assertEqual(alt_offset + alt_count * fmt.ALT_NAME.size, len(data))
+        self.assertEqual(place_offset + place_count * fmt.PLACE.size, len(data))
         check, map_name, label, *point = fmt.PLACE.unpack_from(data, place_offset + 2 * fmt.PLACE.size)
         self.assertEqual((check, point), (1, [-20.0, 1.5, 30.125]))   # the bean patch's, by check index
         strings = struct.unpack_from('<I', data, 24)[0]
@@ -108,23 +106,22 @@ class FormatTests(unittest.TestCase):
         ident = struct.unpack_from('<I', data, ident_offset + fmt.IDENT.size)[0]
         self.assertEqual(data[strings + ident:].split(b'\0')[0], b'KokiriForest#gs#222')
 
-    def test_the_second_names_are_only_for_the_checks_renamed(self):
-        data = sample_file()
-        alt_offset, alt_count = struct.unpack_from('<II', data, ALT_OFFSET_AT)
-        strings = struct.unpack_from('<I', data, 24)[0]
-        rows = [fmt.ALT_NAME.unpack_from(data, alt_offset + i * fmt.ALT_NAME.size) for i in range(alt_count)]
-        self.assertEqual([check for check, _ in rows], [0, 2])   # the bean patch has one name
-        self.assertEqual([data[strings + name:].split(b'\0')[0] for _, name in rows],
-                         [b'KF Mido House Chest', b'DT Map Chest'])
-        same = fmt.build('x', 0, 0, [('r', [(fmt.KIND_BOOL, 1, 'Same', 'r#1', (), 'Same'),
-                                            (fmt.KIND_BOOL, 2, 'A', 'r#2', (), '')])], [], [])
-        self.assertEqual(struct.unpack_from('<I', same, ALT_OFFSET_AT + 4)[0], 0)   # a name that is the same is not kept twice
-
-    def test_version_4_files_still_read_with_one_set_of_names(self):
-        data = older(sample_file(), 4)
-        self.assertEqual(struct.unpack_from('<HH', data, 4), (4, 92))
-        self.assertEqual(fmt.parse(data), without_second_names(fmt.parse(sample_file())))
+    def test_version_5_files_of_earlier_tools_still_read_without_their_second_names(self):
+        names = [(0, 1), (2, 1)]
+        data = with_second_names(sample_file(), names)
+        self.assertEqual(struct.unpack_from('<HH', data, 4), (5, 100))
+        self.assertEqual(fmt.parse(data), fmt.parse(sample_file()))
         self.assertEqual(fmt.places_by_id(data), fmt.places_by_id(sample_file()))
+
+    def test_the_second_names_table_of_a_version_5_file_must_lie_in_the_file(self):
+        data = with_second_names(sample_file(), [(0, 1)])
+        broken = {
+            'a table outside': with_field(data, ALT_OFFSET_AT, 1 << 20),
+            'a count that leaves the file': with_field(data, ALT_OFFSET_AT + 4, 50),
+        }
+        for name, content in broken.items():
+            with self.subTest(name), self.assertRaises(ValueError):
+                fmt.parse(content)
 
     def test_version_3_files_still_read_without_ids_or_places(self):
         data = older(sample_file(), 3)
@@ -145,7 +142,7 @@ class FormatTests(unittest.TestCase):
         for index in range(check_count):
             struct.pack_into('<I', data, checks_offset + index * fmt.CHECK.size + 12, 0)   # reserved in version 1
         parsed = fmt.parse(bytes(data))
-        self.assertEqual(parsed['regions'][0][1], [(1, 1740986978, '', '', [], ''), (2, 2056926167552020049, '', '', [], '')])
+        self.assertEqual(parsed['regions'][0][1], [(1, 1740986978, '', '', []), (2, 2056926167552020049, '', '', [])])
 
     def test_places_out_of_check_order_past_the_checks_or_off_the_world_are_refused(self):
         data = sample_file()
@@ -170,22 +167,6 @@ class FormatTests(unittest.TestCase):
                 fmt.parse(content)
         with self.assertRaises(ValueError):
             fmt.build('x', 0, 0, [('r', [(fmt.KIND_BOOL, 1, 'c', 'r#1', [('Map', 'Map', 0, float('inf'), 0)])])], [], [])
-
-    def test_second_names_out_of_check_order_past_the_checks_or_outside_the_strings_are_refused(self):
-        data = sample_file()
-        alt_offset = struct.unpack_from('<I', data, ALT_OFFSET_AT)[0]
-        strings_size = struct.unpack_from('<I', data, 28)[0]
-        broken = {
-            'past the checks': with_field(data, alt_offset + 8, 3),
-            'out of check order': with_field(data, alt_offset, 2),
-            'a check twice': with_field(data, alt_offset + 8, 0),
-            'outside the strings': with_field(data, alt_offset + 4, strings_size),
-            'a table outside': with_field(data, ALT_OFFSET_AT, 1 << 20),
-            'a count that leaves the file': with_field(data, ALT_OFFSET_AT + 4, 50),
-        }
-        for name, content in broken.items():
-            with self.subTest(name), self.assertRaises(ValueError):
-                fmt.parse(content)
 
     def test_ids_must_be_one_per_check(self):
         data = bytearray(sample_file())
@@ -216,10 +197,9 @@ class FormatTests(unittest.TestCase):
             'version 0': changed(4, '<H', 0),
             'version 2 with the longer header': changed(4, '<H', 2),
             'version 3 with the longer header': changed(4, '<H', 3),
-            'version 4 with the longer header': changed(4, '<H', 4),
             'version 3 with the shorter header': relabelled(older(sample_file(), 2), 3),
             'version 4 with the shorter header': relabelled(older(sample_file(), 3), 4),
-            'version 5 with the shorter header': relabelled(older(sample_file(), 4), 5),
+            'version 5 with the shorter header': relabelled(sample_file(), 5),
             'place table outside': changed(88, '<I', 1 << 20),
             'id table outside': changed(76, '<I', len(data) - 2),
             'header size': changed(6, '<H', 64),

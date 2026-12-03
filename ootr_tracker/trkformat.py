@@ -1,18 +1,18 @@
 """Binary seed file read by the in-game tracker module (``RandoTracker/seed.trk``).
 
 The layout is documented in ``docs/seed-file-format.md``; the module parses exactly this.
-Little-endian. ``build`` writes version 5 (the randomizer's own names of the checks the community renamed, after the
-checks' ids and places); ``parse`` is the reference reader the tests use and reads versions 1 to 5 (4 has no second
-names, 3 no ids or places, 2 no flags either, 1 no check names; the module validates the same bounds).
+Little-endian. ``build`` writes version 4 (the checks' ids and places); ``parse`` is the reference reader the tests use
+and reads versions 1 to 5 (5, which the tool no longer writes, adds second names for some checks, which ``parse``
+ignores; 3 has no ids or places, 2 no flags either, 1 no check names; the module validates the same bounds).
 """
 import struct
 
 MAGIC = b'RTRK'
-VERSION = 5
-READABLE_VERSIONS = (1, 2, 3, 4, 5)   # 1: no check names; 1 and 2: no flags; 1 to 3: no ids or places; 1 to 4: one set of names
+VERSION = 4
+READABLE_VERSIONS = (1, 2, 3, 4, 5)   # 1: no check names; 1 and 2: no flags; 1 to 3: no ids or places; 5: second names
 
-HEADER = struct.Struct('<4sHH23I')
-HEADER_V4 = struct.Struct('<4sHH21I')
+HEADER = struct.Struct('<4sHH21I')
+HEADER_V5 = struct.Struct('<4sHH23I')
 HEADER_V3 = struct.Struct('<4sHH17I')
 HEADER_V2 = struct.Struct('<4sHH16I')   # versions 1 and 2
 REGION = struct.Struct('<III')       # name offset, first check, check count
@@ -22,7 +22,7 @@ RULE = struct.Struct('<IHH')         # Bool hash, level, reserved
 KEYS = struct.Struct('<IBBHIIII')    # name offset, flags, small key total, reserved, found, held, ring, boss
 IDENT = struct.Struct('<I')          # a check's id (its internal key), by check index: string offset
 PLACE = struct.Struct('<IIIfff')     # check index, map name offset, map label offset, x, y, z (metres)
-ALT_NAME = struct.Struct('<II')      # check index, the randomizer's name: string offset (only checks renamed by the community)
+ALT_NAME = struct.Struct('<II')      # version 5: check index, second name: string offset
 
 KIND_BOOL, KIND_BOOL64 = 1, 2
 FLAG_ARCHIPELAGO = 1                 # the seed comes from an Archipelago patch (the console is on by default)
@@ -35,13 +35,13 @@ MAX_REGIONS, MAX_KEY_ROWS = 64, 16
 
 # Tables in file order: (name, record layout). The header holds ``<singular>_offset`` and ``<singular>_count``.
 TABLES_V3 = (('region', REGION), ('check', CHECK), ('item', ITEM), ('rule', RULE), ('key', KEYS))
-TABLES_V4 = TABLES_V3 + (('ident', IDENT), ('place', PLACE))
-TABLES = TABLES_V4 + (('alt', ALT_NAME),)
+TABLES = TABLES_V3 + (('ident', IDENT), ('place', PLACE))
+TABLES_V5 = TABLES + (('alt', ALT_NAME),)
 HEADER_FIELDS_V3 = (('file_size', 'seed_marker', 'goal_marker', 'seed_id_offset', 'strings_offset', 'strings_size')
                     + tuple(f'{name}_{part}' for name, _ in TABLES_V3 for part in ('offset', 'count')) + ('flags',))
-HEADER_FIELDS_V4 = HEADER_FIELDS_V3 + tuple(f'{name}_{part}' for name, _ in TABLES_V4[len(TABLES_V3):]
-                                            for part in ('offset', 'count'))
-HEADER_FIELDS = HEADER_FIELDS_V4 + ('alt_offset', 'alt_count')
+HEADER_FIELDS = HEADER_FIELDS_V3 + tuple(f'{name}_{part}' for name, _ in TABLES[len(TABLES_V3):]
+                                         for part in ('offset', 'count'))
+HEADER_FIELDS_V5 = HEADER_FIELDS + ('alt_offset', 'alt_count')
 
 
 class _Strings:
@@ -75,27 +75,25 @@ def _coordinate(value):
 def build(seed_id, seed_marker, goal_marker, regions, items, keys, flags=0):
     """Serialise the seed file.
 
-    ``regions``: ``[(name, [(kind, key, check name[, check id, places[, the randomizer's name]])])]``, ``places`` being
-    ``[(map, map label, x, y, z)]``, the last one '' (or the same as the name) for a check with one name; ``items``: ``[(name, [(hash, level)])]``;
+    ``regions``: ``[(name, [(kind, key, check name[, check id, places])])]``, ``places`` being
+    ``[(map, map label, x, y, z)]``; ``items``: ``[(name, [(hash, level)])]``;
     ``keys``: ``[{'name', 'flags', 'total', 'found', 'held', 'ring', 'boss'}]``; ``flags``: FLAG_*.
     """
     if len(regions) > MAX_REGIONS or len(keys) > MAX_KEY_ROWS:
         raise ValueError('More regions or dungeons than the in-game tracker can show.')
     strings = _Strings()
     seed_id_offset = strings.add(seed_id)
-    region_rows, check_rows, item_rows, rule_rows, ident_rows, place_rows, alt_rows = [], [], [], [], [], [], []
+    region_rows, check_rows, item_rows, rule_rows, ident_rows, place_rows = [], [], [], [], [], []
     for name, checks in regions:
         region_rows.append(REGION.pack(strings.add(name), len(check_rows), len(checks)))
         for kind, key, check_name, *rest in checks:
-            ident, places, alt = [*rest, *('', (), '')[len(rest):]]
+            ident, places = [*rest, *('', ())[len(rest):]]
             index = len(check_rows)
             check_rows.append(CHECK.pack(_bounded(key, MAX_U64, 'check key'), kind, strings.add(check_name)))
             ident_rows.append(IDENT.pack(strings.add(ident)))
             place_rows.extend(PLACE.pack(index, strings.add(place_map), strings.add(label),
                                          *(_coordinate(v) for v in (x, y, z)))
                               for place_map, label, x, y, z in places)
-            if alt and alt != check_name:
-                alt_rows.append(ALT_NAME.pack(index, strings.add(alt)))
     for name, rules in items:
         item_rows.append(ITEM.pack(strings.add(name), _bounded(len(rule_rows), MAX_U16, 'rule index'),
                                    _bounded(len(rules), MAX_U16, 'rule count')))
@@ -111,8 +109,8 @@ def build(seed_id, seed_marker, goal_marker, regions, items, keys, flags=0):
               'seed_id_offset': seed_id_offset, 'strings_offset': HEADER.size, 'strings_size': len(blob),
               'flags': _bounded(flags, MAX_U32, 'flags')}
     offset = HEADER.size + len(padded)
-    tables = dict(zip((name for name, _ in TABLES), (region_rows, check_rows, item_rows, rule_rows, key_rows, ident_rows, place_rows,
-                                                           alt_rows)))
+    tables = dict(zip((name for name, _ in TABLES), (region_rows, check_rows, item_rows, rule_rows, key_rows, ident_rows,
+                                                           place_rows)))
     for name, rows in tables.items():
         values[name + '_offset'], values[name + '_count'] = offset, len(rows)
         offset += sum(len(row) for row in rows)
@@ -143,9 +141,9 @@ def _read_table(data, header, name, record):
 def _layout(version):
     """The header's struct and fields of a version."""
     if version >= 5:
-        return HEADER, HEADER_FIELDS
+        return HEADER_V5, HEADER_FIELDS_V5
     if version == 4:
-        return HEADER_V4, HEADER_FIELDS_V4
+        return HEADER, HEADER_FIELDS
     return (HEADER_V3, HEADER_FIELDS_V3) if version == 3 else (HEADER_V2, HEADER_FIELDS_V3[:-1])
 
 
@@ -162,20 +160,9 @@ def _places_by_check(data, header, places, check_count):
     return result
 
 
-def _alt_names(data, header, alts, check_count):
-    """Each check's second name ('' for the checks without one; the table is in strictly rising check order)."""
-    result, last = [''] * check_count, -1
-    for check, name in alts:
-        if check >= check_count or check <= last:
-            raise ValueError('A second name out of check order or past the checks.')
-        last = check
-        result[check] = _string(data, header, name)
-    return result
-
-
 def parse(data):
-    """Read and validate a seed file; returns the arguments ``build`` takes, each check with its id, its places and
-    the randomizer's name (an older version's: none, and '')."""
+    """Read and validate a seed file; returns the arguments ``build`` takes, each check with its id and its places (an
+    older version's: none, and '')."""
     if len(data) < HEADER_V2.size:
         raise ValueError('File shorter than its header.')
     magic, version, header_size = struct.unpack_from('<4sHH', data)
@@ -189,8 +176,8 @@ def parse(data):
         raise ValueError('File size differs from the header.')
     if header['strings_offset'] < layout.size or header['strings_offset'] + header['strings_size'] > len(data):
         raise ValueError('The string table leaves the file.')
-    regions, checks, items, rules, keys, idents, places, alts = (_read_table(data, header, name, record)
-                                                                 for name, record in TABLES)
+    regions, checks, items, rules, keys, idents, places, _ = (_read_table(data, header, name, record)
+                                                              for name, record in TABLES_V5)
     for table, children in ((regions, checks), (items, rules)):
         if any(first + count > len(children) for _, first, count in table):
             raise ValueError('A table row leaves the table it points into.')
@@ -198,8 +185,7 @@ def parse(data):
         raise ValueError('The ids are not one per check.')
     ids = [_string(data, header, offset) for offset, in idents] or [''] * len(checks)
     located = _places_by_check(data, header, places, len(checks))
-    seconds = _alt_names(data, header, alts, len(checks))
-    named = [(kind, key, _string(data, header, check_name), ids[i], located[i], seconds[i])
+    named = [(kind, key, _string(data, header, check_name), ids[i], located[i])
              for i, (key, kind, check_name) in enumerate(checks)]
     return {
         'seed_id': _string(data, header, header['seed_id_offset']),
@@ -221,5 +207,5 @@ def version_of(data):
 def places_by_id(data):
     """``{check id: places}`` of a seed file (empty for a version without them): what a later run without the
     game file keeps."""
-    return {ident: places for _, checks in parse(data)['regions'] for _, _, _, ident, places, _ in checks
+    return {ident: places for _, checks in parse(data)['regions'] for _, _, _, ident, places in checks
             if ident and places}

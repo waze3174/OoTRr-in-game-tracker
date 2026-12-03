@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ootr-ingame-tracker"
-version = "0.1.0"
+version = "0.2.0"
 description = "In-game tracker for seeds of Moz's Ocarina of Time randomizer (OotrR): a companion mod and an Archipelago console bridge"
 readme = "README.md"
 requires-python = ">=3.11"

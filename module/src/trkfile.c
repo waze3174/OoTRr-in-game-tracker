@@ -4,7 +4,7 @@
 #define HEADER_SIZE      72 /* versions 1 and 2 */
 #define HEADER_SIZE_V3   76 /* the flags after it */
 #define HEADER_SIZE_V4   92 /* the ids' and places' tables after them */
-#define HEADER_SIZE_V5   100 /* the randomizer's names' table after them */
+#define HEADER_SIZE_V5   100 /* the second names' table after them */
 #define REGION_SIZE      12
 #define CHECK_SIZE       16
 #define ITEM_SIZE        8
@@ -109,7 +109,7 @@ static bool places_fit(const trk_t *trk)
   return true;
 }
 
-/* the randomizer's names: of distinct checks in check order, each in the string table */
+/* the second names: of distinct checks in check order, each in the string table */
 static bool alts_fit(const trk_t *trk)
 {
   uint32_t last = 0;
@@ -275,27 +275,20 @@ trk_alt_name_t trk_alt_name(const trk_t *trk, uint32_t index)
   return (trk_alt_name_t){ le32(row), le32(row + 4) };
 }
 
-bool trk_has_alt_names(const trk_t *trk)
-{
-  return trk->alt_count > 0;
-}
-
-const char *trk_check_name(const trk_t *trk, uint32_t check, bool randomizer)
+const char *trk_check_name(const trk_t *trk, uint32_t check)
 {
   if (check >= trk->check_count)
     return "";
-  if (randomizer) {
-    uint32_t low = 0, high = trk->alt_count; /* the second name of `check`, if it has one */
-    while (low < high) {
-      uint32_t mid = low + (high - low) / 2;
-      if (trk_alt_name(trk, mid).check < check)
-        low = mid + 1;
-      else
-        high = mid;
-    }
-    if (low < trk->alt_count && trk_alt_name(trk, low).check == check)
-      return trk_string(trk, trk_alt_name(trk, low).name);
+  uint32_t low = 0, high = trk->alt_count; /* the second name of `check`, if it has one */
+  while (low < high) {
+    uint32_t mid = low + (high - low) / 2;
+    if (trk_alt_name(trk, mid).check < check)
+      low = mid + 1;
+    else
+      high = mid;
   }
+  if (low < trk->alt_count && trk_alt_name(trk, low).check == check)
+    return trk_string(trk, trk_alt_name(trk, low).name);
   return trk_string(trk, trk_check(trk, check).name);
 }
 

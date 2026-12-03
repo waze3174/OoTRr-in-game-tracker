@@ -18,8 +18,6 @@
 #include "postcardfile.h"
 #include "sys.h"
 #include "text.h"
-#include "trackercfg.h"
-#include "trackercfgfile.h"
 #include "trackerui.h"
 #include "trkfile.h"
 #include "worldmark.h"
@@ -45,8 +43,6 @@ static struct {
   browse_t browse;
   postcard_settings_t postcard;
   bool postcard_changed; /* not yet written to the SD card */
-  trackercfg_t cfg;      /* which names the checks are shown by */
-  bool cfg_changed;      /* not yet written to the SD card */
   panel_t panel; /* the one shown: moving the highlight shows it again without working it all out anew */
   bool archipelago;      /* the seed file says it is an Archipelago seed */
   console_settings_t console;
@@ -70,7 +66,6 @@ void app_init(uintptr_t nnmain_address)
   app.located = LOCATE_NONE;
   app.postcard = postcard_defaults();
   app.console = console_defaults();
-  app.cfg = trackercfg_defaults();
   app.game = builds_detect(nnmain_address);
   if (!app.game.build) {
     log_raw("this game build is not known: the panel will say so");
@@ -116,7 +111,6 @@ static bool ensure_seed(uint64_t now)
   if (app.seed_loaded) {
     postcardfile_load(&app.postcard);
     consolefile_load(&app.console);
-    trackercfgfile_load(&app.cfg);
     marks_init(&app.marks, &app.seed);
     marksfile_load(&app.marks, &app.seed);
     mailbox_set_seed(mailbox_shared(), trk_string(&app.seed, app.seed.seed_id));
@@ -174,7 +168,7 @@ static void refresh_located(uint64_t now)
     view.drawn = view.shown && where.state == LOCATE_HERE;
     for (int i = 0; i < 3; i++)
       view.point[i] = where.point[i];
-    text_copy(view.name, sizeof(view.name), trk_check_name(&app.seed, app.located, trackercfg_randomizer_names(&app.cfg)));
+    text_copy(view.name, sizeof(view.name), trk_check_name(&app.seed, app.located));
     if (!view.drawn)
       locate_describe(&where, 0, view.where, sizeof(view.where));
     view.camera_holder = app.game.main_base + app.game.build->camera_ptr;
@@ -256,14 +250,12 @@ static void fill_browse(panel_t *panel)
   panel->postcard = app.postcard;
   panel->console = app.console;
   panel->archipelago = app.archipelago;
-  panel->cfg = app.cfg;
-  panel->alt_names = trk_has_alt_names(&app.seed);
   panel->browse = app.browse;
   panel->row_count = 0;
   memset(&panel->detail, 0, sizeof(panel->detail));
   if (panel->mode == PANEL_TRACKING && app.browse.view == BROWSE_CHECKS) {
     panel->row_count = tracker_check_rows(&app.seed, &app.data.source, app.browse.region, app.browse.top, panel->rows,
-                                          BROWSE_CHECK_ROWS, trackercfg_randomizer_names(&app.cfg));
+                                          BROWSE_CHECK_ROWS);
     tracker_mark_rows(&app.seed, &app.marks, app.browse.region, app.browse.top, panel->rows, panel->row_count);
     fill_detail(&panel->detail);
   }
@@ -357,23 +349,6 @@ static void change_console_setting(int direction)
   app.console_changed = app.console_dirty = true;
 }
 
-/* The names' choice, at once: the list shown and the check shown in the world are worked out again at the next frame.
- * Without a second set of names in the seed file there is nothing to choose. */
-static void change_names(int direction)
-{
-  if (!trk_has_alt_names(&app.seed))
-    return;
-  trackercfg_step_names(&app.cfg, direction);
-  app.cfg_changed = true;
-  app.next_refresh_ms = app.next_locate_ms = 0;
-  log_printf("names: %s", trackercfg_names_text(&app.cfg));
-}
-
-static bool on_names_row(void)
-{
-  return app.browse.view == BROWSE_SETTINGS && app.browse.entry == SETTINGS_NAMES;
-}
-
 static bool on_console_page(void)
 {
   return app.open && app.browse.view == BROWSE_CONSOLE;
@@ -382,10 +357,6 @@ static bool on_console_page(void)
 /* The settings and the ticks are written when their page is left (or the panel closed), not at each change. */
 static void save_settings_changes(void)
 {
-  if (app.cfg_changed && !(app.open && app.browse.view == BROWSE_SETTINGS)) {
-    app.cfg_changed = false;
-    trackercfgfile_save(&app.cfg);
-  }
   if (app.postcard_changed && !(app.open && app.browse.view == BROWSE_POSTCARD)) {
     app.postcard_changed = false;
     postcardfile_save(&app.postcard);
@@ -416,8 +387,6 @@ static void navigate(control_t command, uint64_t now)
     toggle_located(now);
   else if (kind_row && (command == CONTROL_SELECT || sideways))
     change_console_setting(direction);
-  else if (on_names_row() && (command == CONTROL_SELECT || sideways))
-    change_names(direction);
   else if (command == CONTROL_SELECT && app.browse.view == BROWSE_CHECKS)
     toggle_mark();
   else if (command == CONTROL_SELECT)

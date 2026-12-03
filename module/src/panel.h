@@ -7,7 +7,6 @@
 #include "locate.h"
 #include "postcard.h"
 #include "tracker.h"
-#include "trackercfg.h"
 
 #define SEED_ID_ROOM 24 /* the seed id as shown, with its NUL: the file holds 16 hexadecimal digits */
 
@@ -26,8 +25,6 @@ typedef struct {
   postcard_settings_t postcard;
   console_settings_t console; /* for the Settings and Console pages; the console's lines are its own (consolelog.h) */
   bool archipelago;           /* the seed is an Archipelago seed (its console's On/Off) */
-  trackercfg_t cfg;           /* the names' choice, for the Settings page */
-  bool alt_names;             /* the seed file has a second set of names: the choice does something */
   browse_t browse;
   uint32_t row_count;    /* with a region's list open: its checks from browse.top */
   check_row_t rows[BROWSE_CHECK_ROWS];

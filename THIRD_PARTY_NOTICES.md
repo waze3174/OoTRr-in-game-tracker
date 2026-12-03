@@ -37,8 +37,3 @@ SOFTWARE.
 [ocarinaMIDI](https://github.com/waze3174/ocarinaMIDI) code. Its provenance is listed in `module/README.md` ("Licence and
 credits") and in the header of each adapted file. `module/src/third_party` holds stb_truetype (public domain) and zstd's
 educational decoder (BSD or GPLv2, Meta Platforms).
-
-## Community check names
-
-`ootr_tracker/resources/check_name_overrides.json` was made from the community's naming spreadsheet ("Token and Check
-naming"), whose authors are the people who renamed the checks there. It may change as the spreadsheet does.

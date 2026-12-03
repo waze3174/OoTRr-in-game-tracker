@@ -23,7 +23,6 @@
 #include "../src/sizes.h"
 #include "../src/text.h"
 #include "../src/tracker.h"
-#include "../src/trackercfg.h"
 #include "../src/trkfile.h"
 #include "../src/view.h"
 
@@ -348,29 +347,27 @@ static int test_older_files_have_no_ids_or_places(void)
   return 0;
 }
 
-static int test_parse_reads_the_second_set_of_names(void)
+static int test_parse_reads_the_second_names_of_a_version_5_file(void)
 {
   blob_t blob = synthetic();
   trk_t trk;
   const char *why = "";
   CHECK(trk_parse(&trk, blob.bytes, blob.size, &why));
-  CHECK(trk.version == 5 && trk.alt_count == ALT_NAMES && trk_has_alt_names(&trk));
+  CHECK(trk.version == 5 && trk.alt_count == ALT_NAMES);
   trk_alt_name_t second = trk_alt_name(&trk, 1);
   CHECK(second.check == 1 && !strcmp(trk_string(&trk, second.name), "KF Kokiri Sword Chest"));
-  for (uint32_t i = 0; i < 3; i++) { /* the community's names are the checks' own, the randomizer's where the file has them */
-    CHECK(!strcmp(trk_check_name(&trk, i, false), check_names[i]));
-    CHECK(!strcmp(trk_check_name(&trk, i, true), i < ALT_NAMES ? alt_check_names[i] : check_names[i]));
-  }
-  CHECK(!strcmp(trk_check_name(&trk, 3, false), "") && !strcmp(trk_check_name(&trk, 3, true), ""));
-  blob = synthetic_of_version(4); /* older files have one set of names: both choices read it */
-  CHECK(trk_parse(&trk, blob.bytes, blob.size, &why) && trk.version == 4 && !trk_has_alt_names(&trk));
-  CHECK(!strcmp(trk_check_name(&trk, 0, true), check_names[0]) && !strcmp(trk_check_name(&trk, 0, false), check_names[0]));
+  for (uint32_t i = 0; i < 3; i++) /* the second name where the file has one, else the check's own */
+    CHECK(!strcmp(trk_check_name(&trk, i), i < ALT_NAMES ? alt_check_names[i] : check_names[i]));
+  CHECK(!strcmp(trk_check_name(&trk, 3), ""));
+  blob = synthetic_of_version(4); /* older files have one name per check */
+  CHECK(trk_parse(&trk, blob.bytes, blob.size, &why) && trk.version == 4 && trk.alt_count == 0);
+  CHECK(!strcmp(trk_check_name(&trk, 0), check_names[0]));
   put16(blob.bytes + 4, 5); /* a version 5 file must have the longer header */
   CHECK(!parses(&blob));
   blob = synthetic();
   put32(blob.bytes + 96, 0); /* none: still a file */
-  CHECK(trk_parse(&trk, blob.bytes, blob.size, &why) && !trk_has_alt_names(&trk));
-  CHECK(!strcmp(trk_check_name(&trk, 0, true), check_names[0]));
+  CHECK(trk_parse(&trk, blob.bytes, blob.size, &why) && trk.alt_count == 0);
+  CHECK(!strcmp(trk_check_name(&trk, 0), check_names[0]));
   return 0;
 }
 
@@ -469,8 +466,9 @@ static int test_parse_refuses_truncation_and_an_unterminated_string(void)
 }
 
 /* tests/fixtures/synthetic-seed.trk: made by the tool's exporter (tools/make_test_fixture.py) from a made-up seed */
-enum { FIXTURE_REGIONS = 35, FIXTURE_CHECKS = 840, FIXTURE_ITEMS = 22, FIXTURE_SECOND_NAMES = 420, FIXTURE_PLACES = 120 };
+enum { FIXTURE_REGIONS = 35, FIXTURE_CHECKS = 840, FIXTURE_ITEMS = 22, FIXTURE_PLACES = 120 };
 #define FIXTURE_SEED_ID "a1b2c3d4e5f60718"
+#define FIXTURE_VERSION 4 /* what the tool writes */
 
 static int test_the_synthetic_seed_file(const char *path)
 {
@@ -485,12 +483,9 @@ static int test_the_synthetic_seed_file(const char *path)
   CHECK(trk.region_count == FIXTURE_REGIONS && trk.check_count == FIXTURE_CHECKS && trk.item_count == FIXTURE_ITEMS);
   CHECK(trk.seed_marker == 3000000001u && trk.goal_marker == 3000000002u);
   CHECK(!strcmp(trk_string(&trk, trk.seed_id), FIXTURE_SEED_ID));
-  CHECK(trk.version == TRK_VERSION && (trk.flags & TRK_FLAG_ARCHIPELAGO) && trk.key_count == 2);
-  /* both sets of names: every second check has a name of its own in the randomizer */
-  CHECK(trk.ident_count == FIXTURE_CHECKS && trk.alt_count == FIXTURE_SECOND_NAMES && trk_has_alt_names(&trk));
-  CHECK(!strcmp(trk_check_name(&trk, 0, false), "Made-up check 0") && !strcmp(trk_check_name(&trk, 0, true), "Randomizer name 0"));
-  CHECK(!strcmp(trk_check_name(&trk, 1, false), "Made-up check 1") && !strcmp(trk_check_name(&trk, 1, true), "Made-up check 1"));
-  CHECK(!strcmp(trk_check_name(&trk, 838, true), "Randomizer name 838") && !strcmp(trk_check_name(&trk, 839, true), "Made-up check 839"));
+  CHECK(trk.version == FIXTURE_VERSION && (trk.flags & TRK_FLAG_ARCHIPELAGO) && trk.key_count == 2);
+  CHECK(trk.ident_count == FIXTURE_CHECKS && trk.alt_count == 0);
+  CHECK(!strcmp(trk_check_name(&trk, 0), "Made-up check 0") && !strcmp(trk_check_name(&trk, 839), "Made-up check 839"));
   CHECK(!strcmp(trk_string(&trk, trk_check_ident(&trk, 839)), "Area34#839"));
   uint32_t first = 0;
   CHECK(trk.place_count == FIXTURE_PLACES && trk_places_of(&trk, 0, &first) == 1 && trk_places_of(&trk, 1, &first) == 0);
@@ -714,7 +709,7 @@ static int test_a_key_ring_counts_every_key(void)
 
 static int test_a_regions_checks_by_name_and_state(void)
 {
-  blob_t blob = synthetic();
+  blob_t blob = synthetic_of_version(4);
   trk_t trk;
   const char *why = "";
   CHECK(trk_parse(&trk, blob.bytes, blob.size, &why));
@@ -722,17 +717,17 @@ static int test_a_regions_checks_by_name_and_state(void)
   set_bool(&fake, BOOL_A, GD_TRUE);
   set_bool(&fake, BOOL_B, GD_FALSE);
   check_row_t rows[4];
-  CHECK(tracker_check_rows(&trk, &fake.source, 0, 0, rows, 4, false) == 2);
+  CHECK(tracker_check_rows(&trk, &fake.source, 0, 0, rows, 4) == 2);
   CHECK(!strcmp(rows[0].name, check_names[0]) && rows[0].number == 1 && rows[0].flag == GD_TRUE);
   CHECK(!strcmp(rows[1].name, check_names[1]) && rows[1].number == 2 && rows[1].flag == GD_UNKNOWN); /* bool64, not set */
-  CHECK(tracker_check_rows(&trk, &fake.source, 1, 0, rows, 4, false) == 1);
+  CHECK(tracker_check_rows(&trk, &fake.source, 1, 0, rows, 4) == 1);
   CHECK(!strcmp(rows[0].name, check_names[2]) && rows[0].flag == GD_FALSE);
-  CHECK(tracker_check_rows(&trk, &fake.source, 0, 1, rows, 1, false) == 1 && rows[0].number == 2); /* from the second, room for one */
-  CHECK(tracker_check_rows(&trk, &fake.source, 0, 5, rows, 4, false) == 0);
-  CHECK(tracker_check_rows(&trk, &fake.source, 2, 0, rows, 4, false) == 0); /* no such region */
+  CHECK(tracker_check_rows(&trk, &fake.source, 0, 1, rows, 1) == 1 && rows[0].number == 2); /* from the second, room for one */
+  CHECK(tracker_check_rows(&trk, &fake.source, 0, 5, rows, 4) == 0);
+  CHECK(tracker_check_rows(&trk, &fake.source, 2, 0, rows, 4) == 0); /* no such region */
   blob = synthetic_of_version(1);
   CHECK(trk_parse(&trk, blob.bytes, blob.size, &why));
-  CHECK(tracker_check_rows(&trk, &fake.source, 0, 0, rows, 4, false) == 2 && !strcmp(rows[1].name, "") && rows[1].number == 2);
+  CHECK(tracker_check_rows(&trk, &fake.source, 0, 0, rows, 4) == 2 && !strcmp(rows[1].name, "") && rows[1].number == 2);
   return 0;
 }
 
@@ -1258,12 +1253,9 @@ static int test_the_settings_entry_opens_the_postcard_and_the_console(void)
   CHECK(b.entry == SETTINGS_POSTCARD);
   browse_move(&b, NAV_DOWN, 3, 0);
   browse_move(&b, NAV_DOWN, 3, 0);
-  CHECK(b.entry == SETTINGS_NAMES); /* the last stays */
+  CHECK(b.entry == SETTINGS_CONSOLE); /* the last stays */
   browse_move(&b, NAV_DOWN, 3, 0);
-  CHECK(b.entry == SETTINGS_NAMES);
-  browse_open(&b, 3); /* A on Names opens no page: app.c changes the choice */
-  CHECK(b.view == BROWSE_SETTINGS && b.entry == SETTINGS_NAMES);
-  browse_move(&b, NAV_UP, 3, 0);
+  CHECK(b.entry == SETTINGS_CONSOLE);
   browse_move(&b, NAV_UP, 3, 0);
   CHECK(b.entry == SETTINGS_POSTCARD);
   browse_open(&b, 3);
@@ -1300,54 +1292,7 @@ static int test_the_settings_entry_opens_the_postcard_and_the_console(void)
 
 /* --- the names ---------------------------------------------------------------------------------- */
 
-static int test_the_names_choice_defaults_to_the_community_and_flips(void)
-{
-  trackercfg_t cfg = trackercfg_defaults();
-  CHECK(cfg.names == NAMES_COMMUNITY && !trackercfg_randomizer_names(&cfg));
-  CHECK(!strcmp(trackercfg_names_label(), "Names") && !strcmp(trackercfg_names_text(&cfg), "Community"));
-  trackercfg_step_names(&cfg, 1);
-  CHECK(trackercfg_randomizer_names(&cfg) && !strcmp(trackercfg_names_text(&cfg), "Randomizer"));
-  trackercfg_step_names(&cfg, -1); /* either direction: the other one */
-  CHECK(cfg.names == NAMES_COMMUNITY);
-  trackercfg_step_names(&cfg, -1);
-  CHECK(cfg.names == NAMES_RANDOMIZER);
-  return 0;
-}
-
-static int test_the_names_file_text(void)
-{
-  char text[64];
-  trackercfg_t cfg = trackercfg_defaults();
-  CHECK(trackercfg_format(&cfg, text, sizeof(text)) == strlen(text) && !strcmp(text, "names=0\n"));
-  cfg.names = NAMES_RANDOMIZER;
-  trackercfg_format(&cfg, text, sizeof(text));
-  CHECK(!strcmp(text, "names=1\n"));
-  trackercfg_t read = trackercfg_defaults();
-  trackercfg_parse(&read, text, strlen(text));
-  CHECK(read.names == NAMES_RANDOMIZER);
-  CHECK(trackercfg_format(&cfg, text, 5) <= 4); /* cut to the room, with its NUL */
-  return 0;
-}
-
-static int test_the_names_file_tolerates_a_bad_file(void)
-{
-  const char *bad[] = { "", "names=2\n", "names=\n", "name=1\n", "names=x\n", "garbage", "names=-1\n", "names=1.5\n" };
-  for (unsigned i = 0; i < sizeof(bad) / sizeof(*bad); i++) {
-    trackercfg_t cfg = trackercfg_defaults();
-    trackercfg_parse(&cfg, bad[i], strlen(bad[i]));
-    if (cfg.names != NAMES_COMMUNITY) {
-      snprintf(failure, sizeof(failure), "the file \"%s\" changed the setting", bad[i]);
-      return 1;
-    }
-  }
-  trackercfg_t cfg = trackercfg_defaults();
-  const char *noisy = "something\nnames=1\nnames=9\n"; /* a bad value later leaves the good one */
-  trackercfg_parse(&cfg, noisy, strlen(noisy));
-  CHECK(cfg.names == NAMES_RANDOMIZER);
-  return 0;
-}
-
-static int test_a_regions_checks_follow_the_names_choice(void)
+static int test_a_regions_checks_show_their_second_names_where_the_file_has_them(void)
 {
   blob_t blob = synthetic();
   trk_t trk;
@@ -1355,13 +1300,9 @@ static int test_a_regions_checks_follow_the_names_choice(void)
   CHECK(trk_parse(&trk, blob.bytes, blob.size, &why));
   fake_flags_t fake = fake_with(GD_UNKNOWN);
   check_row_t rows[4];
-  trackercfg_t cfg = trackercfg_defaults();
-  CHECK(tracker_check_rows(&trk, &fake.source, 0, 0, rows, 4, trackercfg_randomizer_names(&cfg)) == 2);
-  CHECK(!strcmp(rows[0].name, check_names[0]) && !strcmp(rows[1].name, check_names[1])); /* the community's */
-  trackercfg_step_names(&cfg, 1);
-  CHECK(tracker_check_rows(&trk, &fake.source, 0, 0, rows, 4, trackercfg_randomizer_names(&cfg)) == 2);
-  CHECK(!strcmp(rows[0].name, alt_check_names[0]) && !strcmp(rows[1].name, alt_check_names[1])); /* the randomizer's */
-  CHECK(tracker_check_rows(&trk, &fake.source, 1, 0, rows, 4, true) == 1 && !strcmp(rows[0].name, check_names[2])); /* no second name */
+  CHECK(tracker_check_rows(&trk, &fake.source, 0, 0, rows, 4) == 2);
+  CHECK(!strcmp(rows[0].name, alt_check_names[0]) && !strcmp(rows[1].name, alt_check_names[1]));
+  CHECK(tracker_check_rows(&trk, &fake.source, 1, 0, rows, 4) == 1 && !strcmp(rows[0].name, check_names[2])); /* no second name */
   CHECK(rows[0].number == 1);
   return 0;
 }
@@ -2429,11 +2370,11 @@ static int test_ticks_count_as_found_but_never_twice(void)
   tracker_count_marks(&trk, &fake.source, &marks, &state);
   CHECK(state.regions[1].collected == 1 && state.collected == 3 && state.trackable == 3);
   check_row_t rows[4];
-  uint32_t count = tracker_check_rows(&trk, &fake.source, 0, 0, rows, 4, false);
+  uint32_t count = tracker_check_rows(&trk, &fake.source, 0, 0, rows, 4);
   CHECK(count == 2 && !rows[0].marked && !rows[1].marked); /* the save's state alone */
   tracker_mark_rows(&trk, &marks, 0, 0, rows, count);
   CHECK(rows[0].marked && rows[0].flag == GD_TRUE && rows[1].marked && rows[1].flag == GD_UNKNOWN);
-  count = tracker_check_rows(&trk, &fake.source, 0, 1, rows, 4, false); /* from the second */
+  count = tracker_check_rows(&trk, &fake.source, 0, 1, rows, 4); /* from the second */
   tracker_mark_rows(&trk, &marks, 0, 1, rows, count);
   CHECK(count == 1 && rows[0].number == 2 && rows[0].marked);
   CHECK(marks_toggle(&marks, &trk, 1) == MARK_UNTICKED);
@@ -2551,7 +2492,7 @@ static const test_t tests[] = {
   { "parse_reads_the_checks_ids_and_places", test_parse_reads_the_checks_ids_and_places, 0 },
   { "older_files_have_no_ids_or_places", test_older_files_have_no_ids_or_places, 0 },
   { "parse_refuses_damaged_ids_and_places", test_parse_refuses_damaged_ids_and_places, 0 },
-  { "parse_reads_the_second_set_of_names", test_parse_reads_the_second_set_of_names, 0 },
+  { "parse_reads_the_second_names_of_a_version_5_file", test_parse_reads_the_second_names_of_a_version_5_file, 0 },
   { "parse_refuses_damaged_second_names", test_parse_refuses_damaged_second_names, 0 },
   { "parse_reads_the_archipelago_flag_and_older_versions_as_local",
     test_parse_reads_the_archipelago_flag_and_older_versions_as_local, 0 },
@@ -2585,10 +2526,7 @@ static const test_t tests[] = {
   { "the_highlight_moves_over_the_regions_columns", test_the_highlight_moves_over_the_regions_columns, 0 },
   { "a_list_opens_scrolls_and_goes_back", test_a_list_opens_scrolls_and_goes_back, 0 },
   { "the_settings_entry_opens_the_postcard_and_the_console", test_the_settings_entry_opens_the_postcard_and_the_console, 0 },
-  { "the_names_choice_defaults_to_the_community_and_flips", test_the_names_choice_defaults_to_the_community_and_flips, 0 },
-  { "the_names_file_text", test_the_names_file_text, 0 },
-  { "the_names_file_tolerates_a_bad_file", test_the_names_file_tolerates_a_bad_file, 0 },
-  { "a_regions_checks_follow_the_names_choice", test_a_regions_checks_follow_the_names_choice, 0 },
+  { "a_regions_checks_show_their_second_names_where_the_file_has_them", test_a_regions_checks_show_their_second_names_where_the_file_has_them, 0 },
   { "postcard_defaults_and_values", test_postcard_defaults_and_values, 0 },
   { "postcard_settings_cycle_both_ways", test_postcard_settings_cycle_both_ways, 0 },
   { "the_postcard_sits_in_its_corner", test_the_postcard_sits_in_its_corner, 0 },

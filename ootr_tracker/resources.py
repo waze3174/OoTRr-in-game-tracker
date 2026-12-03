@@ -1,4 +1,4 @@
-"""Files shipped inside the package: the module, its licence and source note, the community check names."""
+"""Files shipped inside the package: the module, its licence and its source note."""
 import re
 import sys
 from pathlib import Path
@@ -6,7 +6,7 @@ from pathlib import Path
 PACKAGE_DIR = Path(__file__).resolve().parent
 MODULE_FILE = 'subsdk7'
 MODULE_NOTE = 'SOURCE.md'
-FIRST_MODULE_READING_VERSION_5 = (0, 8, 0)   # the first module that reads the seed files this tool writes (two sets of names)
+FIRST_MODULE_READING_VERSION = (0, 9, 0)   # the first module without the names' choice, which the seed files this tool writes suit
 
 
 def resource(*parts):

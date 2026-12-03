@@ -79,12 +79,9 @@ without the game file keeps the icons and places an earlier run found.
 ## Options
 
 - **Put the module in** (on): leave it off where the emulator provides the module (`--no-module`).
-- **Check names** are chosen in the game, not in the tool: the tracker file carries the community's names (from the
-  community's naming spreadsheet) and the randomizer's own for the checks that differ, and the in-game Settings page has a
-  **Names** row, "Community" (the default) or "Randomizer", saved on the SD card (`ootrTracker/tracker.cfg`, key `names`)
-  and applied at once. The list is `ootr_tracker/resources/check_name_overrides.json`, rebuilt from the spreadsheet with
-  `tools/check_name_overrides_from_xlsx.py` (it needs a `checks.json` of a seed of the same randomizer version to match
-  names). The names are not final.
+- **Check names** come from the randomizer: the tracker shows each check under the name its seed gives it. Since Moz's
+  0.8.5 that is his readable name for the check (his `label_overrides.json`); a seed of 0.8.0 to 0.8.4 carries the
+  randomizer's older internal names, and shows those. There is no names option in the tool or in the game.
 
 ## The Archipelago console
 
@@ -120,7 +117,7 @@ ootr-tracker install <MODS_FOLDER | SEED_FOLDER> [--game <game.nup>] [--no-modul
 - A command never opens a window. On Windows call `ootr-tracker.exe` (the console program); `OoTRr-in-game-tracker.exe` is the window.
 
 **Quick check.** Each companion's `tracker.json` holds a stamp: the seed's identity and its tracking data's checksum (both from the
-seed's `manifest.json`), the tool's and the module's versions, the community names' checksum, the module option, and the game file's
+seed's `manifest.json`), the tool's and the module's versions, the module option, and the game file's
 path, size and time. When the stamp and the listed files' sizes match, the run reads only `manifest.json` and `tracker.json`
 (a few milliseconds), writes nothing and says `unchanged`. Anything else rewrites that companion. The game file is not read
 unless the companion has to be remade.
@@ -162,8 +159,7 @@ before using it. Nothing in the seed folder is changed.
 - Only the Switch 2 remake's builds 1.0.0 and 1.1.1 (the module's `builds.c`); the tool says so when a seed's build is another.
 - No recomps (see above).
 - Seeds from Moz's app 0.8.0 and later; other versions only if they keep the same `manifest.json`, `checks.json` and `tracking.json`.
-- The community names are keyed by the randomizer's own names, so a new Moz release that renames checks leaves some community names unmatched (they show as the randomizer's).
-- Seed files of version 5 need the module 0.8.0 that ships with the tool: an older module (of Moz's fork or an earlier build) refuses them and the tracker stays off.
+- Use the module that ships with the tool: it reads the seed files the tool writes (version 4), which an older module (of Moz's fork or an earlier build) may not.
 - Not yet seen end to end on a real unmodified Moz seed in the game: the module was played with seeds of a fork of OotrR (whose
   generator writes the same flags), and the tool is tested on synthetic seed folders and on a seed made for naming. A first
   in-game check is the next step.
@@ -177,7 +173,7 @@ make -C module test                            # the module's tests on the PC (a
 ```
 
 The module builds with devkitA64 (`module/docs/BUILDING.md`). The prebuilt module is the one the CI builds in a pinned
-devkitA64 image (`ootr_tracker/resources/SOURCE.md`): `make PACKAGE_VERSION="0.8.0"` in that image gives the shipped
+devkitA64 image (`ootr_tracker/resources/SOURCE.md`): `make PACKAGE_VERSION="0.9.0"` in that image gives the shipped
 file byte for byte, and CI checks it (a build with another devkitA64 differs). Frozen builds: `packaging/build_windows.cmd` (Windows) and `packaging/build_linux.sh`
 (Linux), both PyInstaller; the GitHub Actions workflow builds both.
 
@@ -189,7 +185,6 @@ The tool is MIT (`LICENSE`); `module/` and the shipped `subsdk7` are GPL-3.0-or-
 `ootr_tracker/resources/SOURCE.md`). Files in `ootr_tracker/moz/` are copied from Mozencaz's OotrR (MIT; notice in
 `THIRD_PARTY_NOTICES.md`). The module is built from [sloperinaGZ](https://github.com/PracticeROM/sloperina) and
 [ocarinaMIDI](https://github.com/waze3174/ocarinaMIDI) code (both GPL-3), after gz by glankk; credits are in `module/README.md`.
-The community check names come from the community's naming spreadsheet.
 
 History: the module's source was developed inside a fork of OotrR (`ingame_tracker/`, last commit `dcc4734`; the exporter was in its
 `src/oot_rando/tracker/`) and, before that, in a first standalone repository (0.1.0, `565cb4e`). This repository starts its own

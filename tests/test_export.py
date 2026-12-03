@@ -30,9 +30,9 @@ class RegionTests(ExportCase):
         parsed = self.parsed()
         self.assertEqual(parsed['seed_id'], support.SHORT_ID)
         self.assertEqual((parsed['seed_marker'], parsed['goal_marker']), (4000000000, 0))
-        self.assertEqual(parsed['regions'], [('Kokiri Forest', [(fmt.KIND_BOOL, 100, 'Mido Chest', 'a', [], '')]),
-                                             ('Deku Tree', [(fmt.KIND_BOOL64, (1 << 64) - 1, 'Chest 1', 'b', [], ''),
-                                                            (fmt.KIND_BOOL, 200, 'Slingshot Chest', 'e', [], '')])])
+        self.assertEqual(parsed['regions'], [('Kokiri Forest', [(fmt.KIND_BOOL, 100, 'Mido Chest', 'a', [])]),
+                                             ('Deku Tree', [(fmt.KIND_BOOL64, (1 << 64) - 1, 'Chest 1', 'b', []),
+                                                            (fmt.KIND_BOOL, 200, 'Slingshot Chest', 'e', [])])])
 
     def test_a_world_chest_is_numbered_in_its_region(self):
         seed = self.seed()
@@ -52,26 +52,28 @@ class RegionTests(ExportCase):
     def test_each_check_has_its_id_and_its_places(self):
         places = {'a': MIDO_PLACES, 'd': BEAN_PLACES, 'z': BEAN_PLACES}   # d isn't observable, z isn't a check
         rows = [(ident, located) for _, region in self.parsed(places=places)['regions']
-                for _, _, _, ident, located, _ in region]
+                for _, _, _, ident, located in region]
         self.assertEqual(rows, [('a', MIDO_PLACES), ('b', []), ('e', [])])
 
 
 class NamesTests(ExportCase):
-    CHECK = {'id': 'x', 'region': 'Bottom of the Well', 'name': 'BotW_room11_chest_1', 'category': 'full_chests'}
+    def test_a_check_is_shown_under_the_name_its_seed_gives_it(self):
+        old_label = {'id': 'x', 'region': 'Bottom of the Well', 'name': 'BotW_room11_chest_1', 'category': 'full_chests'}
+        readable = {'id': 'y', 'region': 'Bottom of the Well', 'name': 'Well Back Left Fake Wall Chest',
+                    'category': 'full_chests'}
+        self.assertEqual(check_labels([old_label, readable]),
+                         {'x': 'BotW_room11_chest_1', 'y': 'Well Back Left Fake Wall Chest'})
 
-    def test_the_labels_come_in_both_sets(self):
-        self.assertEqual(check_labels([self.CHECK])['x'], 'Well North Pitfall Chest')
-        self.assertEqual(check_labels([self.CHECK], community_names=False)['x'], 'BotW_room11_chest_1')
-
-    def test_both_name_sets_are_written_where_they_differ(self):
+    def test_the_seed_file_carries_those_names_and_no_second_set(self):
         seed = self.seed()
-        seed = type(seed)(**{**seed.__dict__, 'checks': (self.CHECK, *seed.checks[1:]),
+        check = {'id': 'x', 'region': 'Bottom of the Well', 'name': 'Well Back Left Fake Wall Chest',
+                 'category': 'full_chests'}
+        seed = type(seed)(**{**seed.__dict__, 'checks': (check, *seed.checks[1:]),
                              'collections': {'x': {'type': 'bool', 'hash': '5'}, 'e': {'type': 'bool', 'hash': '200'}}})
-        regions = dict(self.parsed(seed)['regions'])
-        well, = regions['Bottom of the Well']
-        self.assertEqual((well[2], well[5]), ('Well North Pitfall Chest', 'BotW_room11_chest_1'))   # community, then the randomizer's
-        deku, = regions['Deku Tree']
-        self.assertEqual((deku[2], deku[5]), ('Slingshot Chest', ''))   # one name: no second kept
+        data = bundle.seed_file(seed)
+        well, = dict(fmt.parse(data)['regions'])['Bottom of the Well']
+        self.assertEqual(well[2], 'Well Back Left Fake Wall Chest')
+        self.assertEqual(fmt.version_of(data), 4)
 
     def test_the_names_are_not_an_option_of_the_tool(self):
         self.assertNotIn('community_names', companion.Options.__dataclass_fields__)

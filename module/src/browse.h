@@ -1,7 +1,6 @@
 /* Browsing the panel: a highlight moves over the regions (shown in columns, filled top to bottom) and the Settings
  * entry after them. A opens the highlighted region's checks as a list that scrolls, or the Settings page, whose
- * first two entries open the postcard's settings and the console's and whose third is the names' choice, changed
- * on the page itself; B goes back a page.
+ * two entries open the postcard's settings and the console's; B goes back a page.
  * Pure: app.c hands it the commands and the counts. */
 #ifndef BROWSE_H
 #define BROWSE_H
@@ -23,7 +22,7 @@ typedef enum {
 } browse_view_t;
 typedef enum { NAV_UP, NAV_DOWN, NAV_LEFT, NAV_RIGHT } nav_t;
 /* the Settings page's entries, in order */
-typedef enum { SETTINGS_POSTCARD, SETTINGS_CONSOLE, SETTINGS_NAMES, SETTINGS_ENTRY_COUNT } settings_entry_t;
+typedef enum { SETTINGS_POSTCARD, SETTINGS_CONSOLE, SETTINGS_ENTRY_COUNT } settings_entry_t;
 
 typedef struct {
   browse_view_t view;
@@ -47,9 +46,8 @@ void browse_reopen(browse_t *browse, uint32_t region_count, uint32_t check_count
  * down step through its rows (left and right change a value: app.c's). `check_count`: the highlighted region's
  * checks. */
 void browse_move(browse_t *browse, nav_t nav, uint32_t region_count, uint32_t check_count);
-/* A: the highlighted region's list from its top, the Settings page, or the highlighted page of it (the names'
- * entry has none: app.c changes it). Elsewhere it does nothing here (on a kind's row of the console's page app.c
- * ticks it). */
+/* A: the highlighted region's list from its top, the Settings page, or the highlighted page of it. Elsewhere it
+ * does nothing here (on a kind's row of the console's page app.c ticks it). */
 void browse_open(browse_t *browse, uint32_t region_count);
 /* B: back a page (a list and the Settings page go back to the regions); false if the regions were shown already
  * (B then closes the panel). */
