@@ -33,9 +33,21 @@ jobs:
           version=$(sed -n 's/.*embeds `\([^`]*\)`.*/\1/p' ootr_tracker/resources/SOURCE.md | head -n1)
           make -C module PACKAGE_VERSION="$version"
           sha256sum module/bin/subsdk7
-      - name: Print the built module as annotations
+      - name: Cut the built module into annotation-sized parts
         if: always()
-        run: base64 -w0 module/bin/subsdk7 | fold -w 30000 | awk '{print "::notice title=subsdk7 part " NR "::" $0}'
+        run: base64 -w0 module/bin/subsdk7 | fold -w 3900 > /tmp/parts.txt; wc -l /tmp/parts.txt
+      - name: Annotations 1-10
+        if: always()
+        run: sed -n '1,10p' /tmp/parts.txt | awk '{print "::notice title=subsdk7 part " NR+0 "::" $0}'
+      - name: Annotations 11-20
+        if: always()
+        run: sed -n '11,20p' /tmp/parts.txt | awk '{print "::notice title=subsdk7 part " NR+10 "::" $0}'
+      - name: Annotations 21-30
+        if: always()
+        run: sed -n '21,30p' /tmp/parts.txt | awk '{print "::notice title=subsdk7 part " NR+20 "::" $0}'
+      - name: Annotations 31-40
+        if: always()
+        run: sed -n '31,40p' /tmp/parts.txt | awk '{print "::notice title=subsdk7 part " NR+30 "::" $0}'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
