@@ -21,7 +21,7 @@ later (the text is in `LICENSE-GPL3` here), built from [ocarinaMIDI](https://git
   there gives this binary again, byte for byte from any folder (the build embeds `0.9.0`), and the `module` job of
   `.github/workflows/build.yml` rebuilds it and compares. Another devkitA64 (a newer one on a PC, say) compiles the same
   source to another, equally valid binary, so the shipped one always comes from that job (its artifact `subsdk7`).
-- sha256 of `subsdk7`: `b83382e52c10622b73b5db549793e5b8ce2212cb78363cca0fbd5756220d889d` (112,435 bytes)
+- sha256 of `subsdk7`: `1d763827cc6f530e3f9fcae14f1b7deaa1e90796c6e2964cd8994aa51f1ac55d` (111,462 bytes)
 
 To change the module, change `module/`, let the CI build it (its `module` job fails until the shipped file is the one it
 builds), put that artifact here, and update this file's version, checksum and size (the tests check that the checksum matches
